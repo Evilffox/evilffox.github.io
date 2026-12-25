@@ -58,7 +58,7 @@
 <div class=row><button id=guideView>Рекомендации</button><button id=myView>Мои билды</button></div>
 <div id=buildBody></div><small id=buildStatus role=status></small>
 <a class=sourceLink href="https://tooltip.gg/ru/silver-palace/guides/" target=_blank rel=noopener>Гайды по персонажам · Tooltip.GG ↗</a>
-<small>Варианты отрядов · <a target="_blank" rel="noopener" href="https://tooltip.gg/ru/silver-palace/guides/best-teams/">Tooltip.GG</a> · <a target="_blank" rel="noopener" href="https://www.icy-veins.com/silver-palace/morgane-teams">Моргейн</a> · <a target="_blank" rel="noopener" href="https://www.icy-veins.com/silver-palace/gucia-teams">Гуча</a></small><br><small>Версия 1.0 · 25.12.2026</small>
+<small>Варианты отрядов · <a target="_blank" rel="noopener" href="https://tooltip.gg/ru/silver-palace/guides/best-teams/">Tooltip.GG</a> · <a target="_blank" rel="noopener" href="https://www.icy-veins.com/silver-palace/morgane-teams">Моргейн</a> · <a target="_blank" rel="noopener" href="https://www.icy-veins.com/silver-palace/gucia-teams">Гуча</a></small><br><small>Версия 1.1 · 26.12.2026</small>
 </section>
 </div>
 <style>
@@ -166,6 +166,50 @@ aside{flex:none;width:clamp(272px,22vw,322px)}footer{margin-top:auto}aside>div+f
 #buildPane .teamRole{display:block;color:#a3d7dc;font-size:11px;line-height:1.3;margin:2px 0}
 #buildPane .teamRole.mainDD{color:#ffda85;font-weight:bold}
 </style>
+<style>
+#dock:has(#buildPane:not([hidden])){width:min(96vw,clamp(460px,37vw,620px))}
+#buildPane{container-type:inline-size;padding:0 6px 18px}
+#buildPane #heroSelect{margin-bottom:6px}
+#buildBody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+#buildBody>*{grid-column:1/-1;min-width:0;margin:0}
+#buildBody>.half{grid-column:auto}
+#buildBody .statline,#buildBody .squadBox,#buildBody .gearField{background:#101e26;border:1px solid #354951;border-radius:10px;padding:10px}
+#buildBody .statline>small:first-child,#buildBody .gearField,#buildBody label{color:#d8c397;font-size:12px}
+#buildBody .statline .note{font-size:13px}
+#buildBody .primary{text-align:center}
+#buildBody .kitNote{padding:0;border:0}
+#buildBody .gearTile{line-height:1.3}
+#buildBody .catalysts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#buildBody .catalysts small{grid-column:1/-1}
+#buildBody .catalysts .gearTile{flex-direction:column;font-size:12px;text-align:center;gap:4px}
+#buildBody .squadBox{background:linear-gradient(145deg,#233942,#12222c);border-color:#54666a}
+.squadHead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:9px}
+.squadHead strong,#squadDialog h2{color:var(--gold);font:19px Georgia}
+.squadHead button{padding:5px 9px;color:var(--gold)}
+.partyGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.partyGrid .member,#squadOptions .member{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-width:0;border:1px solid #415863;border-radius:8px;background:linear-gradient(#29424d,#13232d);padding:0 2px 6px;line-height:1.25;text-align:center;overflow-wrap:anywhere;font-size:12px}
+.partyGrid .member img,#squadOptions .member img{width:100%;height:clamp(56px,15vw,82px);object-fit:contain;margin-bottom:4px}
+.partyGrid .member>span,#squadOptions .member>span{display:flex;flex-direction:column;flex:1;justify-content:space-between;gap:4px}
+.partyGrid .member.current{border-color:#d2ad6c;background:linear-gradient(#604e34,#22282a)}
+.partyGrid button.member:hover,#squadOptions button:hover{border-color:var(--gold);background:#324751}
+#squadOptions .teamRole,#buildPane .partyGrid .teamRole{font-size:11px;color:#9fd8df;display:block;margin:0}
+#squadOptions .mainDD,#buildPane .partyGrid .mainDD{color:#ffda85;font-weight:bold}
+.squadBox small{display:block;margin-top:7px}
+#squadDialog{padding:0;width:min(94vw,900px);max-height:88dvh;background:#101c24;border:1px solid #947c54;border-radius:14px;color:#fff2d9}
+#squadDialog::backdrop{background:#030d14cf}
+#squadDialog header{position:sticky;top:0;background:#14232c;padding:14px;border-bottom:1px solid var(--line);z-index:1}
+#squadDialog h2{margin:6px 0 9px}
+#squadOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:10px;padding:12px}
+#squadOptions.swapList{grid-template-columns:repeat(auto-fill,minmax(min(118px,100%),1fr))}
+#squadOptions .squadOption{padding:9px;text-align:left;min-width:0}
+.squadOption strong{display:block;margin-bottom:8px;color:var(--gold)}
+#squadOptions button.on{border-color:var(--gold);background:#3c382e}
+#squadOptions button:disabled{opacity:.45;cursor:default}
+@container(max-width:390px){#buildBody>.half{grid-column:1/-1}}
+@container(max-width:345px){.partyGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){#squadOptions .partyGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#squadOptions.swapList{grid-template-columns:1fr 1fr}}
+</style>
+<dialog id=squadDialog aria-labelledby=squadTitle><header><button id=squadClose style="float:right">Закрыть</button><h2 id=squadTitle></h2><small id=squadHint></small></header><div id=squadOptions></div></dialog>
 <dialog id=gearPick aria-labelledby=gearHeading><header><button style="float:right" id=gearClose>Закрыть</button><h2 id=gearHeading></h2><input type=search id=gearFind placeholder="Поиск по названию" aria-label="Поиск по названию" autofocus></header><div id=gearList></div></dialog>
 <dialog id=heroes aria-labelledby=heroesTitle>
 <header><button id=heroClose aria-label="Закрыть">×</button><h2 id=heroesTitle>Выбор персонажа</h2>
@@ -833,13 +877,13 @@ function renderBuilds(){
  $('guideView').classList.toggle('on',buildView==='guide');$('myView').classList.toggle('on',buildView==='mine');
  $('myView').textContent='Мои билды · '+mine.length;
  function display(data,guide){
- data.forEach((v,i)=>{
- if(!v)return;
- const el=make(buildBody,'div','','statline');
+ const party=data[6].split(', '),known=party.length===4&&party.every(n=>heroData.some(h=>h[0]===n));
+ if(!guide&&known)squadPanel(make(buildBody,'div','','squadBox'),a,party,-1);
+ [0,2,1,3,4,5,6,7].forEach(i=>{const v=data[i];
+ if(!v||(i===6&&(guide||known)))return;
+ const el=make(buildBody,'div','','statline'+([0,2,4,5].includes(i)?' half':i===3?' catalysts':''));
  make(el,'small',fields[i]);
- if(i===6&&v.split(', ').length===4&&v.split(', ').every(name=>heroData.some(x=>x[0]===name))){const row=make(el,'div','','roster');for(const name of v.split(", ")){let j=heroData.findIndex(b=>b[0]===name);const ally=button(row,'',()=>changeBuild(j,'guide'),heroIndex===j?'on':'');if(j>=0)attachFace(ally,j);teamLabel(ally,name,v.split(', '));ally.disabled=j<0}
- make(el,'small','Пример распределения ролей. ДД наносит основной урон, саб-ДД помогает с уроном.')}
- else if(i<4){for(const item of i===3?v.split(', '):[v])gearTile(make(el,'div','','gearTile'),item)}
+ if(i<4){for(const item of i===3?v.split(', '):[v])gearTile(make(el,'div','','gearTile'),item)}
  else make(el,'div',v,'note');
  if(guide&&i===1){make(el,'small','Замены');for(const item of optionsDB.gear[a[0]][1].filter(x=>x!==v))gearTile(make(el,'div','','gearTile altGear'),item)}
  })
@@ -913,19 +957,67 @@ function teamLabel(parent,name,party){
 }
 function dropdown(root,title,items,value,cb){
  const visual=fields.slice(0,3).includes(title)||title.startsWith('Катализатор ');
- const l=make(root,visual?'div':'label',title,visual?'gearField':''),sel=make(l,'select','');
+ const l=make(root,visual?'div':'label',title,visual?'gearField':fields.slice(4,6).includes(title)?'half':''),sel=make(l,'select','');
  for(const x of [...new Set([...items,value])]){const opt=make(sel,'option',x||'Не выбрано');opt.value=x}
  sel.value=value;sel.title=value;
  sel.onchange=()=>{sel.title=sel.value;if(sel.paint)sel.paint();if(cb)cb(sel.value)};
  if(visual)visualChoice(l,title,sel);
  return sel
 }
-function teamChoices(a){return optionsDB.teams[a[0]].map((t,i)=>(i+1)+' · '+t.filter(n=>n!==a[0]).join(' / '))}
+function openSquad(title,swapping){
+ const dlg=$('squadDialog'),box=$('squadOptions');
+ $('squadTitle').textContent=title;
+ $('squadHint').textContent=swapping?'Роль показана с учётом замены. Занятые герои недоступны.':'ДД наносит основной урон, саб-ДД помогает с уроном. Роли ориентировочные.';
+ box.className=swapping?'swapList':'';box.replaceChildren();
+ $('squadClose').onclick=()=>dlg.close();
+ return box
+}
+function showSquad(){
+ $('squadDialog').showModal();$('squadDialog').scrollTop=0
+}
+function memberTile(row,name,party,action){
+ const i=heroData.findIndex(h=>h[0]===name),cls='member'+(i===heroIndex?' current':'');
+ const tile=action?button(row,'',action,cls):make(row,'span','',cls);
+ attachFace(tile,i);teamLabel(tile,name,party);
+ return tile
+}
+function chooseSquad(a,selected,pick){
+ const grid=openSquad('Отряды · '+a[0],false);
+ optionsDB.teams[a[0]].forEach((party,i)=>{
+  const current=i===selected;
+  const card=button(grid,'',()=>{$('squadDialog').close();pick(i)},'squadOption'+(current?' on':''));
+  card.setAttribute('aria-pressed',String(current));
+  make(card,'strong','Отряд '+(i+1)+(current?'  ✓ Выбран':''));
+  const row=make(card,'span','','partyGrid');
+  for(const name of party)memberTile(row,name,party)
+ });
+ showSquad()
+}
+function squadPanel(root,a,party,index,pick,swap){
+ root.replaceChildren();
+ const head=make(root,'div','','squadHead');
+ make(head,'strong',index>=0?'Отряд '+(index+1)+' из '+optionsDB.teams[a[0]].length:swap?'Свой отряд':'Отряд');
+ if(pick){
+  const opener=button(head,'Выбрать отряд ▾',()=>chooseSquad(a,index,pick));
+  opener.setAttribute('aria-haspopup','dialog')
+ }
+ if(!party)return;
+ const row=make(root,'div','','partyGrid');
+ party.forEach((name,i)=>{
+  const lead=name===a[0];
+  const card=memberTile(row,name,party,lead?null:swap?()=>swap(i):()=>changeBuild(heroData.findIndex(h=>h[0]===name),'guide'));
+  if(!lead)card.title=(swap?'Заменить · ':'Открыть билд · ')+name
+ });
+ make(root,'small',swap?'Нажмите на портрет союзника для замены.':'Нажмите на союзника, чтобы открыть его билд.')
+}
 function showChoices(a){
- const state=picks[heroIndex],teams=teamChoices(a);
+ const state=picks[heroIndex],box=make(buildBody,'div','','squadBox');
+ function draw(){
+  squadPanel(box,a,optionsDB.teams[a[0]][state.team],state.team,i=>{state.team=i;draw();box.children[0].lastChild.focus()})
+ }
+ draw();
  dropdown(buildBody,'Вариант экипировки',kitTitles,kitTitles[state.kit],x=>{state.kit=kitTitles.indexOf(x);renderBuilds()});
- dropdown(buildBody,'Отряд · '+teams.length,teams,teams[state.team],x=>{state.team=teams.indexOf(x);renderBuilds()});
- make(buildBody,'small',state.kit?'Вариант составлен из рекомендованных замен. Приоритеты характеристик указаны для персонажа.':'Основной комплект из гайда. Отряд можно менять отдельно.','kitNote')
+ if(state.kit)make(buildBody,'small','Комплект из рекомендованных замен.','kitNote')
 }
 function editBuild(b){
  editing=true;buildBody.replaceChildren();$('buildPane').scrollTop=0;
@@ -933,6 +1025,7 @@ function editBuild(b){
  const vals=b?b.values:variant(a,state.kit,state.team);
  const textField=(label,v,tag='input')=>{const el=make(make(buildBody,'label',label),tag,'');el.value=v;return el};
  const title=textField('Название сборки',b?b.name:n+' · '+(custom.filter(x=>x.hero===heroIndex).length+1));
+ const preview=make(buildBody,'div','','squadBox');
  const select=(idx,items)=>dropdown(buildBody,fields[idx],items,vals[idx]);
  const motive=select(0,[...db.best[n],...db.mots[a[2]]]);
  make(buildBody,'small','Мотивы роли «'+a[2]+'» · рекомендованные в начале списка.');
@@ -942,36 +1035,43 @@ function editBuild(b){
  const catSlots=[0,1,2].map(i=>dropdown(buildBody,'Катализатор '+(i+1),['',...a[10],...allowedCats,...cats],catKnown?(catInit[i]||''):i===0?vals[3]:''));
  const stats=select(4,[a[7],'Атака','Здоровье','Защита','Бонус к урону от '+a[1],'Атака и критический урон','Шанс критического удара','Урон натиска','Эффективность заряда сверхспособности','Шанс крит. удара резонанса','Эффективность заряда и атака']);
  const skill=select(5,[a[9],'Навык','Базовая атака','Сверхспособность','Тактическая атака','Навык → сверхспособность','Базовая атака → сверхспособность','Сверхспособность → навык']);
- const members=heroData.map(v=>v[0]),teamList=db.teams[n],teamLabels=teamChoices(a),manual='Свой состав',legacy='Исходная запись';
- const initial=vals[6].split(', '),recognized=initial.length===4&&initial.includes(n)&&new Set(initial).size===4&&initial.every(x=>members.includes(x));
- const pos=teamList.findIndex(t=>t.join(', ')===vals[6]);
- const preset=dropdown(buildBody,'Вариант отряда',[manual,...teamLabels,...(recognized?[]:[legacy])],pos>=0?teamLabels[pos]:recognized?manual:legacy);
- const preview=make(buildBody,'div','','miniTeam');
- const slots=[0,1,2,3].map(i=>dropdown(buildBody,'Место '+(i+1),members,recognized?initial[i]:teamList[0][i]));
- const old=make(buildBody,'small',recognized?'':'Из прежнего билда · '+vals[6]);
+ const members=heroData.map(v=>v[0]),teamList=db.teams[n];
+ let party=vals[6].split(', ');
+ let historical=!(party.length===4&&party.includes(n)&&new Set(party).size===4&&party.every(x=>members.includes(x)));
+ function swap(i){
+  const grid=openSquad('Заменить · '+party[i],true);
+  members.forEach(name=>{
+   const next=party.slice();next[i]=name;
+   const current=party[i]===name,taken=!current&&party.includes(name);
+   const card=memberTile(grid,name,taken?party:next,()=>{
+    $('squadDialog').close();party=next;refresh();preview.children[1].children[i].focus()
+   });
+   card.disabled=taken;card.setAttribute('aria-pressed',String(current));
+   if(current)make(card,'small','✓ Выбран');
+   if(taken)make(card,'small','В отряде')
+  });
+  showSquad()
+ }
  function refresh(){
-  const historical=preset.value===legacy;old.hidden=!historical;preview.replaceChildren();
-  for(const s of slots){
-   s.parentElement.hidden=historical;
-   if(historical)continue;
-   const i=members.indexOf(s.value);const card=make(preview,'div','');attachFace(card,i);teamLabel(card,s.value,slots.map(x=>x.value));
-   s.disabled=s.value===n;
-   for(const o of s.options)o.disabled=slots.some(t=>t!==s&&t.value===o.value)
-  }
+  const pos=teamList.findIndex(t=>t.join(', ')===party.join(', '));
+  squadPanel(preview,a,historical?null:party,pos,k=>{
+   party=teamList[k].slice();historical=false;refresh();preview.children[0].lastChild.focus()
+  },swap);
+  if(historical)make(preview,'small','Из прежнего билда · '+vals[6])
+ }
+ function checkCats(){
   for(const s of catSlots)for(const o of s.options)o.disabled=!!o.value&&catSlots.some(t=>t!==s&&t.value===o.value)
  }
- for(const c of catSlots)c.onchange=()=>{c.title=c.value;c.paint();refresh()};
- preset.onchange=()=>{preset.title=preset.value;const team=teamList[teamLabels.indexOf(preset.value)];if(team)slots.forEach((s,i)=>{s.value=team[i];s.title=s.value});refresh()};
- for(const slot of slots)slot.onchange=()=>{slot.title=slot.value;preset.value=manual;preset.title=manual;refresh()};
- refresh();
+ for(const c of catSlots)c.onchange=()=>{c.title=c.value;c.paint();checkCats()};
+ refresh();checkCats();
  const notes=textField('Заметки',vals[7],'textarea');
  const msg=make(buildBody,'small','','danger'),row=make(buildBody,'div','','row');
  button(row,'Сохранить',()=>{
- const name=title.value.trim(),chosen=slots.map(s=>s.value),cc=catSlots.map(s=>s.value).filter(Boolean);
+ const name=title.value.trim(),chosen=party,cc=catSlots.map(s=>s.value).filter(Boolean);
  if(!name){title.focus();return}
  if(new Set(cc).size!==cc.length){msg.textContent='Выберите разные катализаторы.';return}
- if(preset.value!==legacy&&(new Set(chosen).size!==4||!chosen.includes(n))){msg.textContent='Нужны четыре разных персонажа, включая '+n+'.';return}
- const values=[motive.value,book.value,set.value,cc.join(', '),stats.value,skill.value,preset.value===legacy?vals[6]:chosen.join(', '),notes.value];
+ if(!historical&&(new Set(chosen).size!==4||!chosen.includes(n))){msg.textContent='Нужны четыре разных персонажа, включая '+n+'.';return}
+ const values=[motive.value,book.value,set.value,cc.join(', '),stats.value,skill.value,historical?vals[6]:chosen.join(', '),notes.value];
  const entry={name,hero:heroIndex,values};
  if(storeBuilds(b?custom.map(x=>x===b?entry:x):[...custom,entry])){buildView='mine';renderBuilds();$('buildStatus').textContent='Сборка сохранена.'}
  },'primary');
@@ -985,7 +1085,7 @@ function panel(){areaPanel();
 
  $('tripHelp').hidden=mode!=='trip';
  $('tripHelp').textContent='Точек в маршруте · '+S.route.length+'  ·  Нажмите на метку на карте, чтобы добавить её. Кнопка × убирает точку.';
- $('dockOpen').textContent=mode==='trip'?'Маршрут · '+S.route.length:'Метки';
+ $('dockOpen').textContent=mode==='trip'?'Маршрут · '+S.route.length:isBuild?'Билды':'Метки';
 $('wordsBtn').textContent='Уличная молва · '+wordsCount(words)+'/9';$('collectionBtn').textContent='Классическое собрание · '+collectionCount()+'/57';$('clearProgress').disabled=!S.done.length;
  tabs.forEach((b,i)=>b.classList.toggle('on',i===F));for(let a of ['filter','favs','trip'])$(a).classList.toggle('on',a===mode);
  $('hide').checked=activeFilters().hide;const n=progressSet().size;
@@ -1096,7 +1196,7 @@ $('confirmClear').onclick=()=>{
 };
 $('imp').onclick=()=>$('file').click();
 $('file').onchange=async e=>{try{let s=JSON.parse(await e.target.files[0].text());if(!valid(s))throw Error();if(confirm('Заменить текущий прогресс данными из файла?')){S=s;restoreChests(S);reset();save();panel()}}catch{alert('Нужен файл прогресса из этой версии карты.')}e.target.value=''};
-onkeydown=e=>{if(e.key==='Escape'&&!$('gearPick').open&&!heroDialog.open&&!clearDialog.open&&!bulkDialog.open&&!$('collection').open)reset()};
+onkeydown=e=>{if(e.key==='Escape'&&!$('squadDialog').open&&!$('gearPick').open&&!heroDialog.open&&!clearDialog.open&&!bulkDialog.open&&!$('collection').open)reset()};
 for(let [k,v] of Object.entries(art)){let i=images[k]=new Image;i.onload=paint;i.src=v}
 if(innerWidth<=1120)dockOpen(false);if(innerWidth<=760)fold();size();new ResizeObserver(size).observe(c);panel();
 function jump(){let p=by.get(Number(location.hash.slice(3)));if(p)go(p)}
