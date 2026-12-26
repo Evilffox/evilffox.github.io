@@ -246,6 +246,12 @@ aside{flex:none;width:clamp(272px,22vw,322px)}footer{margin-top:auto}aside>div+f
 #detailBody .gearTile{width:100%}
 #detailBody .gearTile img{width:34px;height:34px}
 @media(max-width:405px){#detailPic{width:44px;height:44px}#detailDlg h2{font-size:17px}#detailDlg header{padding:10px}#bookTabs button{flex:1 1 42%}}
+.statTerm{color:inherit;text-decoration:underline dotted #e8c482;text-underline-offset:3px;cursor:help}
+.statTerm:hover,.statTerm:focus-visible,.statTerm[aria-describedby]{color:#ffdc93;text-decoration-style:solid}
+#statTip{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(300px,calc(100vw - 24px));max-height:45dvh;overflow:auto;background:#0b1822;color:#e5eef3;border:1px solid #a68d59;box-shadow:0 8px 32px #0009;border-radius:10px;padding:12px 14px;font:14px/1.45 system-ui;text-align:left;z-index:9999;pointer-events:none}
+#statTip strong{display:block;color:#ffdb94;font-size:14px;margin-bottom:4px}
+#buildBody .selectedStats{display:block;margin-top:6px;font-size:13px;line-height:1.65}
+
 button.farmLink{width:100%;text-align:left;white-space:normal;min-height:42px}
 .motiveTools:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:8px}
 .motiveTools select{min-width:0;width:100%;padding:7px;min-height:40px;text-overflow:ellipsis;font-size:14px}
@@ -1133,6 +1139,67 @@ const heroData=[["Детектив","Гравитас","Герой","Обоюд�
 const buildsKey=key+'.builds.v1';
 let custom=[],heroIndex=0,buildView='guide',editing=false;
 const fields=['Мотив','Озарение','Инсигнии · комплект из 4 частей','Катализаторы','Характеристики','Сначала прокачать','Отряд','Заметки'];
+// Match the full stat first so resonance crits never inherit the general crit hint.
+const statHelp=[
+ [/шанс[аеу]? крит(?:\.|ического) удара резонанса/iu,'Шанс крита резонанса','Вероятность того, что при срабатывании резонанса его урон увеличится. Для обычных атак действует отдельный шанс крита.'],
+ [/(?:множител[ьяю] )?крит(?:\.|ического|ический) урон[ау]? резонанса/iu,'Критический урон резонанса','Определяет, во сколько раз увеличится урон эффекта резонанса при критическом срабатывании. На частоту критов не влияет.'],
+ [/крит(?:\.|ический) удар резонанса/iu,'Крит резонанса','Эффект резонанса нанёс повышенный урон. Для него отдельно рассчитываются шанс и множитель крита.'],
+ [/мастерств[оау] натиска/iu,'Мастерство натиска','Помогает быстрее накапливать уязвимость врага. Чем она выше, тем сильнее добивание и тем больше резонанса оно даёт.'],
+ [/урон[ау]? натиска/iu,'Урон натиска','Увеличивает урон атак по врагу, пока тот не оглушён. Сила бонуса зависит от персонажа. Само оглушение этот параметр не ускоряет.'],
+ [/(?:эфф(?:\.|ективност[ьи]) (?:её )?заряда(?: сверхспособности)?|заряд сверхспособности)/iu,'Заряд сверхспособности','Чем выше эффективность, тем быстрее заполняется шкала сверхспособности. Бонус помогает применять её чаще.'],
+ [/шанс[аеу]? крит(?:\.|ического) удара/iu,'Шанс критического удара','Вероятность нанести критический урон. При 50% в среднем критическим будет каждое второе подходящее попадание.'],
+ [/(?:множител[ьяю] )?крит(?:\.|ического|ический|ическому) урон[ау]?/iu,'Критический урон','Определяет силу критического попадания. Чтобы такие попадания происходили чаще, нужен шанс критического удара.'],
+ [/эффектом резонанса/iu,'Эффект резонанса','Когда шкала резонанса заполняется, срабатывает дополнительный эффект. У его урона свои шанс и множитель критического удара.'],
+ [/бонус к исцелению/iu,'Бонус к исцелению','Увеличивает количество здоровья, которое персонаж восстанавливает своими лечащими способностями.'],
+ [/(?:бонус к )?урон[ау]? от (?:Гравитас|Альба|Игнис|Фульмен|Радиацио|Гляцио|Ферруго)/iu,'Бонус к типу урона','Усиливает только урон указанного типа. Проверьте тип урона в описании конкретного навыка.']
+];
+const statPattern=new RegExp(statHelp.map(([re])=>'('+re.source+')').join('|'),'giu');
+let hintOwner=null,hintBox=null;
+function hideStat(){
+ if(!hintOwner)return;
+ hintOwner.removeAttribute('aria-describedby');
+ hintBox.remove();hintBox=hintOwner=null
+}
+function explainStat(el,entry){
+ if(hintOwner===el)return;
+ hideStat();
+ const tip=make(el.closest('dialog')||document.body,'div','');
+ hintOwner=el;hintBox=tip;tip.id='statTip';tip.setAttribute('role','tooltip');
+ make(tip,'strong',entry[1]);tip.append(entry[2]);
+ el.setAttribute('aria-describedby',tip.id);
+ if(tip.showPopover){tip.popover='manual';tip.showPopover()}
+ const rect=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+ tip.style.left=Math.max(8,Math.min(innerWidth-w-8,rect.left+(rect.width-w)/2))+'px';
+ tip.style.top=Math.max(6,rect.top>=h+12?rect.top-h-9:Math.min(innerHeight-h-6,rect.bottom+9))+'px'
+}
+function annotateStats(el){
+ const text=el.textContent;
+ const matches=[...text.matchAll(statPattern)];
+ if(!matches.length)return el;
+ el.replaceChildren();let pos=0;
+ for(const match of matches){
+  el.append(text.slice(pos,match.index));
+  const entry=statHelp[match.slice(1).findIndex(part=>part!==undefined)];
+  const term=make(el,'u',match[0],'statTerm');
+  term.tabIndex=0;
+  term.setAttribute('role','button');
+  term.onpointerenter=e=>{if(e.pointerType==='mouse')explainStat(term,entry)};
+  term.onpointerleave=e=>{if(e.pointerType==='mouse'&&hintOwner===term)hideStat()};
+  term.onfocus=()=>explainStat(term,entry);
+  term.onblur=()=>{if(hintOwner===term)hideStat()};
+  term.onclick=e=>{e.preventDefault();e.stopPropagation();explainStat(term,entry)};
+  term.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();explainStat(term,entry)}};
+  pos=match.index+match[0].length
+ }
+ el.append(text.slice(pos));return el
+}
+if(document.addEventListener){
+ document.addEventListener('pointerdown',e=>{if(e.target!==hintOwner)hideStat()},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&hintOwner){e.preventDefault();e.stopPropagation();hideStat()}},true);
+ for(const event of ['scroll','close','change'])document.addEventListener(event,hideStat,true);
+ window.addEventListener('resize',hideStat)
+}
+
 function checkBuilds(a){return Array.isArray(a)&&a.every(x=>x&&Number.isInteger(x.hero)&&heroData[x.hero]&&typeof x.name==='string'&&Array.isArray(x.values)&&x.values.length===fields.length&&x.values.every(v=>typeof v==='string'))}
 try{const a=JSON.parse(localStorage.getItem(buildsKey)||'[]');if(checkBuilds(a))custom=a;else throw Error()}catch{$('buildStatus').textContent='Не удалось прочитать сохранённые билды.'}
 const heroSelect=$('heroSelect'),buildBody=$('buildBody');
@@ -1191,7 +1258,7 @@ function renderBuilds(){
  const el=make(buildBody,'div','','statline'+([0,2,4,5].includes(i)?' half':i===3?' catalysts':''));
  make(el,'small',fields[i]);
  if(i<4){for(const item of i===3?v.split(', '):[v])gearCard(el,item)}
- else make(el,'div',v,'note');
+ else if(i===4)annotateStats(make(el,'div',v,'note'));else make(el,'div',v,'note');
  if(guide&&i===1){make(el,'small','Замены');for(const item of optionsDB.gear[a[0]][1].filter(x=>x!==v))gearCard(el,item,' altGear')}
  })
  }
@@ -1296,12 +1363,12 @@ function describeGear(name){
  if(d.ranks){
   const ranks=make(box,'div','','ranks'),line=make(box,'p','');
   const selectRank=i=>{
-   line.textContent=d.fx.replace(/\{(\d+)\}/g,(_,k)=>d.ranks[k][i]);
+   line.textContent=d.fx.replace(/\{(\d+)\}/g,(_,k)=>d.ranks[k][i]);annotateStats(line);
    Array.from(ranks.children).forEach((b,j)=>{b.classList.toggle('on',i===j);b.setAttribute('aria-pressed',String(i===j))})
   };
   for(let i=0;i<5;i++){const b=button(ranks,String(i+1),()=>selectRank(i));b.title='Ранг настройки '+(i+1);b.setAttribute('aria-label',b.title)}
   selectRank(0)
- }else make(box,'p',d.fx);
+ }else annotateStats(make(box,'p',d.fx));
  heading('Где получить');
  if(d.where)make(box,'p',d.where);
  for(const id of supplyIds(d))if(!Object.hasOwn(d.runs||{},id-siteId(20400)))farmButton(box,'На карте · '+pointRu(by.get(id)),id,name);
@@ -1321,7 +1388,7 @@ function describeGear(name){
  if(d.stat){
   heading(['Бонусы частей','Характеристики','Характеристики · ур. 1 → 80'][d.type]);
   const facts=make(box,'div','','facts');
-  d.stat.forEach((v,i)=>make(facts,'span',(d.type===0?['Голова','Шея','Вспом. оружие','Аксессуар'][i]+' · ':'')+v))
+  d.stat.forEach((v,i)=>annotateStats(make(facts,'span',(d.type===0?['Голова','Шея','Вспом. оружие','Аксессуар'][i]+' · ':'')+v)))
  }
  const names=recommended(name,d);
  if(names.length){heading('Кому подходит');make(box,'p',names.join(' · '))}
@@ -1369,7 +1436,7 @@ function listGear(){
   if(q&&!clean([name,d.tag,d.fx,d.where,...d.stat||[],...runs.flat(2),...recommended(name,d)].join(' ')).includes(q))continue;
   const b=gearCard(grid,name);
   make(b.lastChild,'small',d.type===0?runs[0].slice(0,2).join(' · '):d.type===1?(d.where.startsWith('Отель')?d.where.split(' · ')[1]:d.where?'Поэтапный план':'Испытания'):itemMeta(d))
-  if(d.type===2)make(b.lastChild,'small',d.stat[2]);
+  if(d.type===2)annotateStats(make(b.lastChild,'small',d.stat[2]));
  }
  $('gearTotal').textContent='Найдено · '+grid.children.length;
  if(!grid.children.length)make(grid,'p','Нет совпадений. Измените поиск или сбросьте фильтры.');
@@ -1399,7 +1466,7 @@ function visualChoice(root,title,sel){
     const pick=make(grid,'div','','pickPair');infoButton(pick,()=>opt.value);
     const b=button(pick,'',()=>{sel.value=opt.value;dlg.close();sel.onchange()},current?'gearTile on':'gearTile');
     make(b,'span',opt.value||'Не выбрано');b.disabled=opt.disabled;b.setAttribute('aria-pressed',String(current));
-    if(isMotive&&itemInfo(opt.value))make(b.lastChild,'small',' · '+itemInfo(opt.value).stars+'★ · '+itemInfo(opt.value).stat[2]);
+    if(isMotive&&itemInfo(opt.value))annotateStats(make(b.lastChild,'small',' · '+itemInfo(opt.value).stars+'★ · '+itemInfo(opt.value).stat[2]));
     if(current)make(b,'span','✓')
    }
    if(!grid.children.length)make(grid,'p','Ничего не найдено');
@@ -1501,6 +1568,14 @@ function editBuild(b){
  const catInit=vals[3].split(', '),catKnown=catInit.length<=3&&catInit.every(v=>!v||cats.includes(v));
  const catSlots=[0,1,2].map(i=>dropdown(buildBody,'Катализатор '+(i+1),['',...a[10],...allowedCats,...cats],catKnown?(catInit[i]||''):i===0?vals[3]:''));
  const stats=select(4,[a[7],'Атака','Здоровье','Защита','Бонус к урону от '+a[1],'Атака и критический урон','Шанс критического удара','Урон натиска','Эффективность заряда сверхспособности','Шанс крит. удара резонанса','Эффективность заряда и атака']);
+ const selectedStats=make(stats.parentElement,'small','','selectedStats');
+ function updateStatHints(){
+  const terms=Array.from(stats.value.matchAll(statPattern),m=>m[0]);
+  selectedStats.textContent=terms.join(' · ');selectedStats.hidden=!terms.length;
+  annotateStats(selectedStats)
+ }
+ const originalChange=stats.onchange;
+ stats.onchange=()=>{originalChange();updateStatHints()};updateStatHints();
  const skill=select(5,[a[9],'Навык','Базовая атака','Сверхспособность','Тактическая атака','Навык → сверхспособность','Базовая атака → сверхспособность','Сверхспособность → навык']);
  const members=heroData.map(v=>v[0]),teamList=db.teams[n];
  let party=vals[6].split(', ');
