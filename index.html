@@ -1945,6 +1945,46 @@ const materialDB={"11300000": ["Двойной Серебряный путь", 5
 const materialSites={"book0": 20101, "book1": 20101, "book2": 20101, "mark": 20102, "Унции": 20103, "11401001": 20301, "11401002": 20301, "11401003": 20301, "11401004": 20301, "11402001": 20302, "11402002": 20302, "11402003": 20302, "11402004": 20302, "11403001": 20303, "11403002": 20303, "11403003": 20303, "11403004": 20303, "11404001": 20304, "11404002": 20304, "11404003": 20304, "11404004": 20304, "11405001": 20305, "11405002": 20305, "11405003": 20305, "11405004": 20305, "11406001": 20306, "11406002": 20306, "11406003": 20306, "11406004": 20306, "11740001": 20601, "11740002": 20602, "11740003": 20603, "11740004": 20604, "11740005": 20605, "11740006": 20606, "11740007": 20607};
 function materialKey(id){return id==='Опыт персонажа'?'book2':id==='Опыт мотива'?'mark':String(id)}
 function matIcon(el,key){const i=make(el,'img','');i.src='data:image/webp;base64,'+materialDB[key][6];i.alt='';i.width=i.height=44}
+ function farmJump(k,r){
+  for(const el of document.querySelectorAll('dialog[open]'))el.close();
+  supplyReturn=null;
+  if(r){
+   mode='filter';showPage('map');$('q').value='';dockOpen(false);
+   go(by.get(siteId(materialSites[k])));return
+  }
+  F=0;S.hide=false;$('clean').checked=false;
+  S.cats=[planKinds[k]];S.chests=[];S.puzzles=[];
+  mapMode('filter');changeArea('all');save()
+ }
+function planLeft(stock,id,need){
+ const qty=k=>Number(stock[k])||0;
+ const extra=id==='Опыт персонажа'?2000*qty('book0')+5000*qty('book1')+10000*qty('book2'):id==='Опыт мотива'?8000*qty('mark'):0;
+ return Math.max(0,need-qty(id)-extra)
+}
+function farmSummary(parent,totals,stock){
+ parent.replaceChildren();
+ const groups=new Map();
+ for(const [id,need] of totals){
+  const left=planLeft(stock,id,need);
+  if(!left)continue;
+  const k=materialKey(id),entry=materialDB[k];
+  if(!entry)continue;
+  const source=materialSites[k],title=source?by.get(siteId(source)).n+' · '+entry[5]:k in planKinds?'Сбор · '+entry[0]:entry[3].split(/ Рынок| Обмен| Создание/)[0];
+  if(!groups.has(title))groups.set(title,[]);
+  groups.get(title).push([k,typeof id==='string'?id:entry[0],left])
+ }
+ make(parent,'summary',groups.size?'Где добыть · '+groups.size:'Все ресурсы собраны');
+ for(const [title,items] of groups){
+  const k=items[0][0],box=make(parent,'div','','planNeed');
+  if(materialSites[k]||k in planKinds)button(box,title+' →',()=>farmJump(k,materialDB[k][4]),'item');
+  else make(box,'strong',title);
+  for(const [key,name,n] of items){
+   make(box,'div',name+' · '+n.toLocaleString('ru'));
+   if(key==='book2')make(box,'small','На выбор · '+[2000,5000,10000].map((v,j)=>Math.ceil(n/v)+' × том '+['I','II','III'][j]).join(' или '));
+   if(key==='mark')make(box,'small','Закладки · '+Math.ceil(n/8000))
+  }
+ }
+}
 function materials(focus,stock={...S.plans?.stock},done){
  const dlg=$('materialsDlg');dlg.replaceChildren();dlg.onclose=()=>done?.();
  const head=make(dlg,'div','','planHead');make(head,'h2','Материалы');button(head,'Закрыть',()=>dlg.close());
@@ -1960,24 +2000,13 @@ function materials(focus,stock={...S.plans?.stock},done){
   for(const key of costs.keys())(uses[key]??=[]).push(v.name)
  }
  const count=k=>Number(stock[k])||0;
- const deficit=k=>Math.max(0,(totals.get(target(k))||0)-count(target(k))-(k.startsWith('book')?2000*count('book0')+5000*count('book1')+10000*count('book2'):k==='mark'?8000*count(k):0));
- function jump(k,r){
-  for(const el of document.querySelectorAll('dialog[open]'))el.close();
-  supplyReturn=null;
-  if(r){
-   mode='filter';showPage('map');$('q').value='';dockOpen(false);
-   go(by.get(siteId(materialSites[k])));return
-  }
-  F=0;S.hide=false;$('clean').checked=false;
-  S.cats=[planKinds[k]];S.chests=[];S.puzzles=[];
-  mapMode('filter');changeArea('all');save()
- }
+ const deficit=k=>planLeft(stock,target(k),totals.get(target(k))||0);
  const rows=[];
  function update(){
   let n=0;
   for(const [k,row,label,search] of rows){
    const need=totals.get(target(k))||0,left=deficit(k),xp=k==='mark'||k.startsWith('book');
-   label.textContent='Есть '+count(k)+(need?' · Не хватает '+left.toLocaleString('ru')+(xp?' опыта':''):'');
+   label.textContent='Есть '+count(k)+(need?' · Не хватает '+left.toLocaleString('ru')+(xp?' опыта':''):'')+(left&&k.startsWith('book')?' · только этим томом × '+Math.ceil(left/[2000,5000,10000][+k.at(-1)]):'');
    row.hidden=!!((type.selectedIndex&&materialDB[k][2]!==type.value)||(filter.selectedIndex===1&&!need)||(filter.selectedIndex===2&&!left)||!search.includes(q.value.trim().toLowerCase().replaceAll('ё','е')));
    if(!row.hidden)n++
   }
@@ -1989,7 +2018,7 @@ function materials(focus,stock={...S.plans?.stock},done){
   const line=make(row,'label','В наличии ','planLine'),qty=make(line,'input','');qty.type='number';qty.min=0;qty.max=999999999;qty.value=count(k);
   qty.onchange=()=>{stock[k]=Number(qty.value=Math.max(0,Math.min(+qty.max,Math.floor(+qty.value||0))));S.plans={targets:S.plans?.targets||{},stock};update();if(!save())status.textContent='Не удалось сохранить запасы'};
   make(row,'p',source.replace(/ (Рынок унций|Обмен редкостей|Обмен осколков разума|Создание:)/g,'\n$1'));
-  if(r||k in planKinds)button(row,r?'К испытанию · '+loc:'Места сбора на карте',()=>jump(k,r));
+  if(r||k in planKinds)button(row,r?'К испытанию · '+loc:'Места сбора на карте',()=>farmJump(k,r));
   if(people.length){const who=make(row,'details','');make(who,'summary','Для кого · '+people.length);make(who,'p',people.join(' · '))}
   rows.push([k,row,label,[name,source,...people].join(' ').toLowerCase().replaceAll('ё','е')]);row.open=k===focus
  }
@@ -2011,31 +2040,34 @@ function openPlan(initial){
  }
  const items=make(left,'div',''),status=make(left,'small','');
  function persist(){S.plans={targets,stock};status.textContent=save()?'Сохранено в профиле':'Не удалось сохранить'}
+ let showSources=false;
  function summary(){
   right.replaceChildren();make(right,'h3','Общий список');
   const totals=planSum(targets);
   if(!totals.size){make(right,'p','Добавьте героя или мотив и задайте цель.');return}
   const fmt=x=>x.toLocaleString('ru-RU');
+  const farm=make(right,'details','');
+  farm.open=showSources;farm.ontoggle=()=>{if(farm.isConnected)showSources=farm.open};
+  farmSummary(farm,totals,stock);
   for(const [id,need] of totals){
    const name=planData.names[id]||id,box=make(right,'div','','planNeed');
    const key=materialKey(id),link=button(box,'',()=>materials(key,stock,summary),'matLink');matIcon(link,key);make(link,'strong',name+' · '+fmt(need));
    const row=make(box,'div','','planLine'),lab=make(row,'label','В наличии '),input=make(lab,'input',''),missing=make(row,'b','');
    input.type='number';input.min=0;input.max=999999999;input.value=Number(stock[id])||0;
    function refresh(){
-    const bonus=id==='Опыт персонажа'?[2000,5000,10000].reduce((a,x,j)=>a+x*(Number(stock['book'+j])||0),0):id==='Опыт мотива'?8000*(Number(stock.mark)||0):0;
-    const rest=Math.max(0,need-(Number(stock[id])||0)-bonus);
+    const rest=planLeft(stock,id,need);
     missing.textContent=rest?'Нужно ещё '+fmt(rest):'Собрано';
     missing.style.color=rest?'#ffda91':'#93e6c6'
    }
    input.oninput=()=>{stock[id]=Math.max(0,Math.min(999999999,Math.floor(+input.value||0)));refresh()};
-   input.onchange=()=>{input.value=stock[id];persist()};refresh();
+   input.onchange=()=>{input.value=stock[id];persist();farmSummary(farm,totals,stock)};refresh();
    if(id==='Опыт персонажа'||id==='Опыт мотива'){
     lab.firstChild.textContent='Опыт без книг ';
     const list=id==='Опыт персонажа'?[['book0','Том I · 2 000'],['book1','Том II · 5 000'],['book2','Том III · 10 000']]:[['mark','Закладки · 8 000']];
     for(const [k,title] of list){
      const line=make(box,'label',title,'planLine'),qty=make(line,'input','');qty.type='number';qty.min=0;qty.value=Number(stock[k])||0;
      qty.oninput=()=>{stock[k]=Math.max(0,Math.min(999999,Math.floor(+qty.value||0)));refresh()};
-     qty.onchange=()=>{qty.value=stock[k];persist()}
+     qty.onchange=()=>{qty.value=stock[k];persist();farmSummary(farm,totals,stock)}
     }
    }
    if(id==='Опыт мотива')make(box,'small','Золотая закладка симуляции даёт 8 000 опыта.');
