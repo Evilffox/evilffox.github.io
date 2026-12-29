@@ -204,6 +204,11 @@ aside{flex:none;width:clamp(272px,22vw,322px)}footer{margin-top:auto}aside>div+f
 .partyGrid button.member:hover,#squadOptions button:hover{border-color:var(--gold);background:#324751}
 #squadOptions .teamRole,#buildPane .partyGrid .teamRole{font-size:11px;color:#9fd8df;display:block;margin:0}
 #squadOptions .mainDD,#buildPane .partyGrid .mainDD{color:#ffda85;font-weight:bold}
+.whyTeam{margin:8px 0;border:1px solid #43555b;border-radius:9px;background:#10212b;padding:8px 10px;min-width:0;text-align:left}
+.whyTeam summary{cursor:pointer;color:var(--gold);font-size:14px;line-height:1.55}
+.whyMember{display:grid;grid-template-columns:38px minmax(0,1fr);gap:9px;padding:10px 0 4px;border-top:1px solid #354952;margin-top:7px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.whyMember img{width:38px;height:42px;object-fit:contain}
+.whyMember b{color:#a3dae7}.whyMember p{color:#e0ebef;margin:4px 0}
 .squadBox small{display:block;margin-top:7px}
 #squadDialog{padding:0;width:min(94vw,900px);max-height:88dvh;background:#101c24;border:1px solid #947c54;border-radius:14px;color:#fff2d9}
 #squadDialog::backdrop{background:#030d14cf}
@@ -211,7 +216,7 @@ aside{flex:none;width:clamp(272px,22vw,322px)}footer{margin-top:auto}aside>div+f
 #squadDialog h2{margin:6px 0 9px}
 #squadOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:10px;padding:12px}
 #squadOptions.swapList{grid-template-columns:repeat(auto-fill,minmax(min(118px,100%),1fr))}
-#squadOptions .squadOption{padding:9px;text-align:left;min-width:0}
+#squadOptions .whyOption{min-width:0}#squadOptions .squadOption{width:100%;padding:9px;text-align:left;min-width:0}
 .squadOption strong{display:block;margin-bottom:8px;color:var(--gold)}
 #squadOptions button.on{border-color:var(--gold);background:#3c382e}
 #squadOptions button:disabled{opacity:.45;cursor:default}
@@ -1771,6 +1776,76 @@ function combatRole(name,party){
  const susanLead=['Сьюзен','Капитан Бабах','Аргос','Фирто'].every(x=>party.includes(x));
  return (susanLead?'Сьюзен':main)===name?'ДД':combatRoles[name]||'Саб-ДД'
 }
+function squadReason(name,party){
+ const others=party.filter(x=>x!==name),has=x=>others.includes(x);
+ const main=party.find(x=>combatRole(x,party)==='ДД');
+ const attack={
+ 'Детектив':'Чередует меч и стрельбу, чтобы пополнять патроны прямо в бою.',
+ 'Золушка':'Тратит перегрев на мощный заряженный удар и завершает серию сверхспособностью.',
+ 'Рекс':'На полной ярости дважды применяет навык и накапливает электрозаряд.',
+ 'Альф':'Быстро набирает шесть патронов и расходует их на «Нулевую картечь».',
+ 'Корделия':'Разгоняет пилу в ближнем бою и парирует ответный удар на третьей атаке.',
+ 'Бентам':'Превращает капитал в активы и создаёт договорной круг заряженной атакой.',
+ 'Тинсли':'Заряжает снаряды топором, затем сосредотачивает артиллерийский огонь на одной цели.',
+ 'Лорин':'Набирает «Уличные законы» тактической атакой и завершает серию апперкотом.',
+ 'Сцинк':'После уклонений и тактических атак выпускает сразу шесть дротиков.',
+ 'Сьюзен':'Стягивает группу и сама начинает атаковать собранные цели.'
+ };
+ const phase={'Детектив':'серия выстрелов','Золушка':'заряженный удар','Рекс':'двойное применение навыка','Альф':'«Нулевая картечь»','Корделия':'атаки пилой','Бентам':'договорной круг','Тинсли':'артиллерийский залп','Лорин':'апперкот','Сцинк':'залп дротиков','Сьюзен':'атака по группе'};
+ const payoff=main?main+' — '+phase[main]:'серия атак союзников';
+ const hitters=others.filter(x=>attack[x]&&combatRole(x,party)!=='Контроль');
+ const targets=hitters.length?hitters.join(', '):'вся команда';
+ const element=e=>others.filter(x=>heroData.find(a=>a[0]===x)?.[1]===e).join(', ');
+ if(name==='Аргос'||name==='Гримм'){
+  const ice=name==='Аргос',el=ice?'Гляцио':'Фульмен',allies=element(el);
+  const skill=ice?'Тратит шесть пузырьков, чтобы повысить уязвимость цели к Гляцио.':'После тактической атаки дважды применяет навык и ослабляет цель под урон Фульмен.';
+  return skill+(allies?' После ослабления цели переключитесь на бойца этой стихии ('+allies+').':' В этом составе больше никто не наносит урон '+el+', поэтому выгода для союзников ограничена.')
+ }
+ if(name==='Грация'||name==='Фэй'){
+  const shield=name==='Грация'?'Прикрывает отряд щитом и усиливает союзников сверхспособностью.':'Расходует лень на щит, чтобы прикрыть следующую серию ударов.';
+  return shield+(main?' Под щитом проще закончить атаку без отступления ('+payoff+').':' Щит особенно полезен перед сильной атакой противника.')
+ }
+ if(name==='Фирто')return 'Восстанавливает здоровье команды за счёт собственного.'+(has('Грация')||has('Фэй')?' Лечит урон, прошедший через щит, а щит помогает самой Фирто пережить потерю здоровья.':' Без щита отряда лечение особенно важно после ответных ударов врага. Следите за здоровьем Фирто.')
+ if(name==='Капитан Бабах')return 'Расходует давление, чтобы быстрее оглушить врага. Пока враг не может ответить, используйте сильную атаку ('+payoff+').';
+ if(name==='Сьюзен'&&main!==name)return 'Стягивает врагов в одну точку и усиливает команду.'+(has('Капитан Бабах')?' Следом выходит Капитан Бабах, чтобы быстрее оглушить врагов.':' Затем переключитесь на атакующих героев ('+targets+').');
+ if(name==='Гуча')return 'Призывает светлячков для поддержки через резонанс.'+(element('Альба')?' Общую шкалу Альбы вместе с ней заполняют и другие участники ('+element('Альба')+').':' Призовите их до того, как начнётся основная атака ('+payoff+').');
+ if(name==='Синтия II')return 'После тактической атаки усиливает весь отряд навыком.'+(hitters.length>1?' За одно усиление могут атаковать несколько героев ('+targets+').':' Сразу после усиления используйте основную атаку ('+payoff+').');
+ if(name==='Алая Роза')return 'Подготавливает усиление через шесть лепестков и удержание базовой атаки. Дальше переключитесь на союзников — '+targets+'.';
+ if(name==='Моргейн')return 'Взрывает десять меток «Мучения», усиливая отряд. Подгадайте взрыв перед основной атакой ('+payoff+').';
+ if(!attack[name])return profiles[name]?.[3]||'';
+ if(name!==main){
+  if(name==='Лорин'&&has('Гримм'))return attack[name]+' Апперкот наносит урон Фульмен, поэтому его выгодно провести после ослабления от Гримма.';
+  if(name==='Альф'&&has('Золушка'))return attack[name]+' Пока Золушка готовит следующий перегрев, Альф продолжает наносить урон Игнис.';
+  if(name==='Тинсли'&&has('Синтия II'))return attack[name]+' Синтия II усиливает залп, а обе героини пополняют шкалу Альбы.';
+  if(name==='Бентам'&&has('Аргос'))return attack[name]+' Аргос усиливает его урон Гляцио по цели.';
+  return attack[name]+(main?' Используйте эту серию между выходами основного бойца ('+main+').':' Берёт на себя часть урона, пока союзники готовят навыки.');
+ }
+ const synergy=has('Гримм')&&elementOf(name)==='Фульмен'?'Гримм заранее ослабляет цель под этот урон.':
+ has('Аргос')&&elementOf(name)==='Гляцио'?'Аргос повышает урон Гляцио по выбранной цели.':
+ has('Капитан Бабах')?'Капитан Бабах оглушает цель, чтобы провести серию без ответного удара.':
+ has('Сьюзен')?'Сьюзен собирает врагов, чтобы не тратить время на погоню.':
+ has('Алая Роза')?'Начните серию сразу после усиления Алой Розы.':
+ has('Моргейн')?'Дождитесь взрыва меток Моргейн для усиления серии.':
+ has('Синтия II')?'Синтия II усиливает отряд перед этой серией.':
+ has('Грация')||has('Фэй')?'Щит позволяет дольше оставаться в бою и закончить серию.':
+ hitters.length?'Между сериями дополнительный урон наносят союзники ('+targets+').':'Берёт на себя основной урон по цели.';
+ return attack[name]+' '+synergy
+ function elementOf(x){return heroData.find(h=>h[0]===x)?.[1]}
+}
+function explainParty(root,party,expanded=false){
+ const box=make(root,'details','','whyTeam');box.open=expanded;
+ make(box,'summary','Зачем каждый в отряде');
+ for(const name of party){
+  const row=make(box,'div','','whyMember');
+  const i=heroData.findIndex(h=>h[0]===name);
+  if(i>=0)attachFace(row,i);
+  const body=make(row,'div','');
+  make(body,'b',name+' · '+combatRole(name,party));
+  make(body,'p',squadReason(name,party))
+ }
+ return box
+}
+
 function teamLabel(parent,name,party){
  const label=make(parent,'span',name),role=combatRole(name,party);
  make(label,'span',role,'teamRole'+(role==='ДД'?' mainDD':''))
@@ -1805,15 +1880,17 @@ function chooseSquad(a,selected,pick){
  const grid=openSquad('Отряды · '+a[0],false);
  optionsDB.teams[a[0]].forEach((party,i)=>{
   const current=i===selected;
-  const card=button(grid,'',()=>{$('squadDialog').close();pick(i)},'squadOption'+(current?' on':''));
+  const card=button(make(grid,'div','','whyOption'),'',()=>{$('squadDialog').close();pick(i)},'squadOption'+(current?' on':''));
   card.setAttribute('aria-pressed',String(current));
   make(card,'strong','Отряд '+(i+1)+(current?'  ✓ Выбран':''));
   const row=make(card,'span','','partyGrid');
-  for(const name of party)memberTile(row,name,party)
+  for(const name of party)memberTile(row,name,party);
+  explainParty(card.parentElement,party).querySelector('summary').textContent='Разбор отряда '+(i+1)
  });
  showSquad()
 }
 function squadPanel(root,a,party,index,pick,swap){
+ const expanded=!!root.querySelector('.whyTeam[open]');
  root.replaceChildren();
  const head=make(root,'div','','squadHead');
  make(head,'strong',index>=0?'Отряд '+(index+1)+' из '+optionsDB.teams[a[0]].length:swap?'Свой отряд':'Отряд');
@@ -1828,6 +1905,7 @@ function squadPanel(root,a,party,index,pick,swap){
   const card=memberTile(row,name,party,lead?null:swap?()=>swap(i):()=>changeBuild(heroData.findIndex(h=>h[0]===name),'guide'));
   if(!lead)card.title=(swap?'Заменить · ':'Открыть билд · ')+name
  });
+ explainParty(root,party,expanded);
  make(root,'small',swap?'Нажмите на портрет союзника для замены.':'Нажмите на союзника, чтобы открыть его билд.')
 }
 function showChoices(a){
@@ -2287,11 +2365,7 @@ function openDossier(i,history=[],startPage=0){
      const j=heroData.findIndex(h=>h[0]===ally),b=button(group,'',()=>openDossier(j,[...history,i]));
      b.disabled=i===j||j<0;if(j>=0)attachFace(b,j);teamLabel(b,ally,team)
     }
-    const help=foldAt(body,'Как взаимодействуют участники');
-    for(const ally of team){
-     if(!profiles[ally])continue;
-     make(help,'b',ally+' · '+combatRole(ally,team));annotateStats(make(help,'p',profiles[ally][3]))
-    }
+    explainParty(body,team)
    })
   }
 
