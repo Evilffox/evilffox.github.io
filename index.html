@@ -723,8 +723,32 @@ for(const [id,n,x,y,d,req,hint,steps,approx] of cityJobs){
  if(by.has(id)){Object.assign(by.get(id),{n,req,hint,steps,approx,k:32});continue}const p={id,n,x,y,d,req,hint,steps,approx,k:32,f:0};
  points.push(p);by.set(id,p)
 }
-let cityStage=0;
-const preySpots=[[3783,1066],[3653,1367],[4207,1392],[4549,1417]];
+const preyIds=[31025,8100000310252,8100000310253,8100000310254];
+const preyHints=[
+ 'Угол дома с круглыми башнями, южная сторона широкого проспекта. Идите на крик, победите уличных хулиганов и поговорите с дамой.',
+ 'Спуститесь на улицу под маленькой площадью с фонтаном и синей стеклянной крышей. Победите бандитов-задир и снова поговорите с дамой.',
+ 'Ищите даму на перекрёстке перед домом с ярко-оранжевой крышей. Победите больного териоманией и выслушайте её.',
+ 'Пройдите между зданиями к северу от большого квадратного двора. В мощёном проходе поговорите с дамой, чтобы узнать правду. Боя здесь нет.'
+];
+const preyParts=['I','II','III','IV'];
+const preyBase=by.get(31025);
+[[3783,1066],[3653,1367],[4207,1392],[4549,1417]].forEach(([x,y],j)=>{
+ const p=j?{...preyBase}:preyBase;
+ Object.assign(p,{id:preyIds[j],part:j+1,x,y,n:'Жертва или хищник · '+preyParts[j],hint:preyHints[j],steps:j===3?2:3,req:j?'Завершите часть '+preyParts[j-1]:'Возвращение'});
+ if(j){points.push(p);by.set(p.id,p)}
+});
+const preyCount=(state=S)=>preyIds.filter(id=>state.done.includes(id)).length;
+const nextPrey=()=>by.get(preyIds.find(id=>!S.done.includes(id))||31025);
+function preyNav(parent,active,open){
+ const bar=make(parent,'div','','row');
+ preyIds.forEach((id,j)=>{const btn=button(bar,(S.done.includes(id)?'✓ ':'')+preyParts[j],()=>open(by.get(id)),id===active?'on':'');btn.title=by.get(id).n;btn.setAttribute('aria-label',btn.title+(S.done.includes(id)?' · выполнено':''))});
+ make(parent,'small','Встречи · '+preyCount()+'/4 · '+(preyCount()===4?'Поручение зачтено':'Для зачёта нужны все четыре'))
+}
+function countedIds(state){
+ const complete=preyCount(state)===4||(!state.preyPartsV1&&state.done.includes(31025));
+ return state.done.filter(id=>!preyIds.includes(id)||complete&&id===31025)
+}
+
 for(const [key,shape] of [
  ['city-job','<path fill="#ffe2a0" d="M5 4H27V23H16L9 29V23H5Z"/><path fill="#233947" d="M14 7H18L17.4 15H14.6Z"/><circle cx="16" cy="19" r="2" fill="#233947"/>'],
  ['electric-gate','<path stroke="#80e5ff" stroke-width="2.5" fill="none" d="M4 27V6H28V27M8 10V24M24 10V24"/><path fill="#ffe595" d="M17 7L10 18H15L13 26L22 14H17L20 7Z"/>'],
@@ -768,6 +792,8 @@ const chestLabels=['Обычный','Изысканный','Великолепн
 function chestIndex(p){return p.k===5||p.k===6?chestNames.indexOf(p.n):-1}
 function chestTitle(p){let j=chestIndex(p);return j<0?'':chestLabels[j]+(j===4?'':' сундук')}
 function restoreChests(state){
+ if(!state.preyPartsV1&&state.done.includes(31025)&&preyCount(state)===1)state.done.push(...preyIds.slice(1));
+ state.preyPartsV1=true;
  if(state.cats.includes(33))state.cats=[...new Set(state.cats.map(k=>k===33?32:k))];
  if(!state.cityJobsV1){
   if(names.slice(0,32).every((_,k)=>state.cats.includes(k))&&!state.cats.includes(32))state.cats.push(32);
@@ -853,7 +879,7 @@ function locate(p){
  p.geo=hit?.id;if([5000011110304,5000011110613].includes(p.id))coded=false;p.d=(coded||hit||closest).id;p.coded=!!coded;p.edge=!hit||best<12||!!coded&&coded!==hit;
 }
 points.filter(p=>!p.f).forEach(locate);for(const p of words)p.d=p.word.d;
-for(const [id,,,,d] of cityJobs)by.get(id).d=d;
+for(const [id,,,,d] of cityJobs)by.get(id).d=d;for(const id of preyIds)by.get(id).d=1112;
 for(const [id,x,y,d] of additions)by.get(id).d=d;
 // The letter is in the Central Toroid sewer, below the Boutique surface polygon.
 by.get(40135).d=1126;
@@ -883,20 +909,20 @@ const mapPoints=points.filter(p=>p.id!==104208&&p.id!==6000000002418);
 for(let p of mapPoints)if([5000011140801,5000011132101,5000011421901].includes(p.id)){p.originalKind=p.k;p.k=30}
 const pinsByFloor=levels.map((_,i)=>[...mapPoints,...inner.values()].filter(p=>p.f===i));
 // One key per independently markable object, regardless of plan or alias.
-function objectId(p){
+function objectId(p){if(p.part)return 31025;
  const id=p.id===104208?104207:foundId(p);
  return by.get(id).f&&chestPairs.has(id)?chestPairs.get(id):id
 }
-const uniquePins=a=>[...new Map(a.map(p=>[objectId(p),p])).values()];
+const uniquePins=a=>[...new Map(a.map(p=>[objectId(p),p.part?preyBase:p])).values()];
 // Only collection and exploration objectives contribute to the overall total.
 const objectiveKinds=new Set([5,6,7,9,11,12,13,14,15,16,17,18,19,20,21,27,30,32]);
 const isObjective=p=>p.id!==8000000009032&&!(p.k===32&&p.id>=7000000000000)&&objectiveKinds.has(by.get(objectId(p)).k);
 const objects=new Map();
 for(const p of pinsByFloor.flat())if(isObjective(p)&&!objects.has(objectId(p)))objects.set(objectId(p),p);
-function progressSet(){return new Set(S.done.map(id=>objectId(by.get(id))).filter(id=>objects.has(id)))}
+function progressSet(){return new Set(countedIds(S).map(id=>objectId(by.get(id))).filter(id=>objects.has(id)))}
 function syncAliases(){
  const seen=new Set(S.done);
- for(const id of seen)seen.add(objectId(by.get(id)));
+ for(const id of seen)if(!by.get(id).part)seen.add(objectId(by.get(id)));
  if(seen.size!==S.done.length)S.done=[...seen]
 }
 syncAliases();
@@ -1039,7 +1065,7 @@ function maximumReport(){
 $('maxBtn').onclick=()=>{maximumReport();$('limits').showModal();$('limits').scrollTop=0};$('closeMax').onclick=()=>$('limits').close();
 function areaJournal(){
  let el=$('summary');el.replaceChildren();
- const done=new Set(S.done.map(id=>objectId(by.get(id))));
+ const done=new Set(countedIds(S).map(id=>objectId(by.get(id))));
  const rows=new Map(districts.filter(covers).map(d=>[d.id,districtRows(d.id,done)]));
  const all=[...rows.values()].flat();
  let total=document.createElement('strong');total.textContent='Исследование районов · '+all.reduce((v,c)=>v+c.n,0)+' из '+all.reduce((v,c)=>v+c.m,0);el.append(total);
@@ -1136,7 +1162,7 @@ function draw(){
 
 
 
- for(let p of pinsByFloor[F]){if(!allowed(p))continue;const spot=p===picked&&p.id===31025?preySpots[cityStage]:null;let x=X+(spot?spot[0]:p.x)*z,y=Y+(spot?spot[1]:p.y)*z;if(x<-25||y<-25||x>W+25||y>H+25)continue;
+ for(let p of pinsByFloor[F]){if(!allowed(p))continue;let x=X+p.x*z,y=Y+p.y*z;if(x<-25||y<-25||x>W+25||y>H+25)continue;
  let r=S.route.indexOf(p.id)+1,star=S.stars.includes(p.id),done=S.done.includes(foundId(p));
  if(p!==picked&&(!r||mode==='filter'&&activeFilters().cats.every(k=>k===5||k===6||k===11))&&(ruRes.includes($('q').value)&&mode==='filter'?p.n!==typesRes[ruRes.indexOf($('q').value)]||(activeFilters().hide&&done):((activeFilters().hide&&done)||(mode==='favs'?!star:!categoryOn(p)))))continue;
  let k=p===picked||r?'id'+p.id:Math.round(x/cell)+'/'+Math.round(y/cell);
@@ -1147,12 +1173,12 @@ function draw(){
  if(!picked)labels()
 }
 function toggle(a,i){let j=a.indexOf(i);if(j<0)a.push(i);else a.splice(j,1);
- if(a===S.done&&j>=0){
+ if(a===S.done&&j>=0&&!by.get(i).part){
  const key=objectId(by.get(i));
  for(let k=a.length-1;k>=0;k--)if(objectId(by.get(a[k]))===key)a.splice(k,1)
  }
  if(a===S.done&&chestPairs.has(i)){let t=chestPairs.get(i),k=a.indexOf(t);if(j<0&&k<0)a.push(t);if(j>=0&&k>=0)a.splice(k,1)}}
-function reset(){cityStage=0;picked=null;$('card').hidden=true;paint()}
+function reset(){picked=null;$('card').hidden=true;paint()}
 const tabs=levels.map((n,i)=>button($('nav'),n,()=>{if(i)area=String(floorDistrict[i]);else area='all';F=i;if(mode!=='trip')mode='filter';$('q').value='';reset();fit();panel();$('list').scrollTop=0}))
 const chestColors=['#afc2cc','#66cfff','#ffc958','#fc88b1','#b695ff'];
 const undNames={7:'Потерянная посылка',9:'Документы',11:'Мини-загадки',16:'Зачистка заражённой области',18:'Совместный патруль',19:'Особое реагирование',20:'Всеобщий кошмар',22:'Точка перемещения',23:'Вход / выход'};
@@ -1205,6 +1231,7 @@ function puzzlePanel(l){
  })
 }
 const taskTypes=new Map(questBook.filter(([id])=>by.get(id)?.k===32).map(([id,,type])=>[id,type]));
+for(const id of preyIds)taskTypes.set(id,taskTypes.get(31025));
 const taskGroups=[...new Set(taskTypes.values())];
 function selectedTasks(f){
  if(!f.cats.includes(32))return [];
@@ -1226,7 +1253,7 @@ function taskPanel(parent,pins){
   const line=make(parent,'div','','chestLine taskLine'),label=make(line,'label',''),ch=make(label,'input','');
   ch.type='checkbox';ch.checked=current.includes(t);
   ch.onchange=()=>{const a=[...current];toggle(a,t);chooseTasks(a)};
-  make(label,'span',t);make(label,'small',items.filter(p=>S.done.includes(foundId(p))).length+'/'+items.length);
+  make(label,'span',t);make(label,'small',items.filter(p=>p.part?preyCount()===4:S.done.includes(foundId(p))).length+'/'+items.length);
   button(line,'Только',()=>chooseTasks([t],true),current.length===1&&ch.checked&&activeFilters().cats.length===1?'on':'');
   bulkButton(line,t,items,'task'+taskGroups.indexOf(t))
  }
@@ -1244,6 +1271,7 @@ let pendingBulk=null;
 function bulkButton(parent,label,pins,kind){
  const ids=new Set(),skipped=new Set(),done=new Set(S.done);
  for(const p of pins){
+  if(p.part){for(const part of preyIds)if(!done.has(part)&&allowed(by.get(part)))ids.add(part);continue}
   const id=foundId(p);
   if(done.has(id))continue;
   const original=by.get(id),twin=chestPairs.get(id);
@@ -1365,7 +1393,7 @@ $('wordsBtn').onclick=()=>{
  }}
  $('wordsDlg').showModal();list.scrollTop=0
 };
-function remaining(){const done=progressSet();return [...objects].filter(([id])=>!done.has(id)).map(([id,p])=>inner.get(id)||p)}
+function remaining(){const done=progressSet();return [...objects].filter(([id])=>!done.has(id)).map(([id,p])=>id===31025?nextPrey():inner.get(id)||p)}
 $('leftClose').onclick=()=>$('leftDlg').close();
 $('leftBtn').onclick=()=>{
  const list=$('leftRows'),pins=remaining();list.replaceChildren();$('leftTitle').textContent='Осталось · '+pins.length;
@@ -1416,7 +1444,7 @@ function layerList(parent){
  let title=index?'':k===21||k===32?'Поручения':k===7||k===9||k===12||k===13||k===27?'Коллекции и почта':'Сражения и события';
  if(title!==lastTitle){let h=document.createElement('h3');h.textContent=title;l.append(h);lastTitle=title}
  if(F)n=undNames[k]||n;
- let el=document.createElement('label');el.innerHTML='<input type=checkbox><img src="'+art[icons[k]]+'"><span>'+n+'</span><small>'+a.filter(p=>S.done.includes(foundId(p))).length+'/'+a.length+'</small>';let ch=el.firstChild;ch.checked=activeFilters().cats.includes(k);ch.onchange=()=>{toggle(activeFilters().cats,k);reset();save()};let wrap=document.createElement('div');wrap.className='bulkRow';wrap.append(el);bulkButton(wrap,n,a,'k'+k);l.append(wrap)
+ let el=document.createElement('label');el.innerHTML='<input type=checkbox><img src="'+art[icons[k]]+'"><span>'+n+'</span><small>'+a.filter(p=>p.part?preyCount()===4:S.done.includes(foundId(p))).length+'/'+a.length+'</small>';let ch=el.firstChild;ch.checked=activeFilters().cats.includes(k);ch.onchange=()=>{toggle(activeFilters().cats,k);reset();save()};let wrap=document.createElement('div');wrap.className='bulkRow';wrap.append(el);bulkButton(wrap,n,a,'k'+k);l.append(wrap)
 
  if(k===32){
   const selected=selectedTasks(activeFilters());
@@ -2084,8 +2112,10 @@ function journal(){
   for(const [j,[id,n,t,pre]] of questBook.entries()){
    if(type.selectedIndex&&t!==type.value||!(n+' '+pre+' '+(questGivers[id]||'')+' '+questDescriptions[j]).toLowerCase().replaceAll('ё','е').includes(q.value.trim().toLowerCase().replaceAll('ё','е').replace('тайны подковы','тайна подковы')))continue;
    const box=make(list,'div','','matRow'),p=by.get(id);
-   if(p)button(box,n+' →',()=>{dlg.close();mode='filter';$('q').value='';dockOpen(false);go(p)},'item');
+ 
+   if(p)button(box,n+' →',()=>{dlg.close();mode='filter';$('q').value='';dockOpen(false);go(id===31025?nextPrey():p)},'item');
    else make(box,'b',n);
+   if(id===31025)preyNav(box,null,v=>{dlg.close();mode='filter';$('q').value='';dockOpen(false);go(v)});
    make(box,'p',questDescriptions[j]);make(box,'small',t+(questGivers[id]?' · '+questGivers[id]:'')+(pre?' · Условие открытия · '+questRequirement(id,pre):'')+(p?'':' · Без метки'))
   }
   total.textContent='Показано '+list.childElementCount+' из '+questBook.length
@@ -2450,7 +2480,7 @@ $('wordsBtn').textContent='Уличная молва · '+wordsCount(words)+'/9'
  $('hide').checked=activeFilters().hide;const n=progressSet().size;
  $('bar').max=objects.size;$('bar').value=n;$('stat').textContent='Вся карта · '+n+' / '+objects.size;
  const districtScope=area==='all'?gameIds:new Set(gameGoals.filter(allowed).map(objectId));
- const districtDone=new Set(S.done.map(id=>objectId(by.get(id))));
+ const districtDone=new Set(countedIds(S).map(id=>objectId(by.get(id))));
  $('gameCount').textContent=(area==='all'?'Исследование районов':'Исследование · '+(districtBy.get(+area)?.name||zoneNames[+area.slice(1)]))+' · '+countGame(districtDone,districtScope)+' / '+districtScope.size;
  $('leftBtn').textContent='Осталось '+(objects.size-n);$('leftBtn').disabled=n===objects.size;
  let l=$('list'),q=$('q').value.trim().toLowerCase().replaceAll('ё','е'),scroll=l.scrollTop;l.replaceChildren();
@@ -2472,7 +2502,7 @@ $('wordsBtn').textContent='Уличная молва · '+wordsCount(words)+'/9'
 }
 const card=$('card')
 function openCard(){card.hidden=false;card.replaceChildren();if(handheld())enableSwipe(make(card,'div','','sheetGrip'),reset);const b=button(card,'×',reset);b.id='close';b.title='Закрыть';card.scrollTop=0}
-function go(p){cityStage=0;if(p.id===6000000002418)p=by.get(101202);if(p.id===104208)p=by.get(104207);$('clean').checked=false;if(p.f)area=String(floorDistrict[p.f]);else if(!allowed(p))area='all';if(p.f!==F){if(mode!=='trip')mode='filter';$('list').scrollTop=0;$('q').value=''}F=p.f;if(innerWidth<=1120)dockOpen(false);if(handheld())closeSheet();size();center(p.x,p.y,Math.max(.9,z));if(handheld()){if(innerHeight<=510&&innerWidth>innerHeight)X+=W*.22;else Y-=H*.18}panel();show(p)}
+function go(p){if(p.id===6000000002418)p=by.get(101202);if(p.id===104208)p=by.get(104207);$('clean').checked=false;if(p.f)area=String(floorDistrict[p.f]);else if(!allowed(p))area='all';if(p.f!==F){if(mode!=='trip')mode='filter';$('list').scrollTop=0;$('q').value=''}F=p.f;if(innerWidth<=1120)dockOpen(false);if(handheld())closeSheet();size();center(p.x,p.y,Math.max(.9,z));if(handheld()){if(innerHeight<=510&&innerWidth>innerHeight)X+=W*.22;else Y-=H*.18}panel();show(p)}
 const docHints={"40000": "20 м к северу от Рынка гурманов. Поднимитесь примерно на 15 м выше улицы.", "40001": "40 м к юго-западу от Рынка гурманов. Осмотрите верхний ярус на высоте около 15 м.", "40002": "70 м к востоку от Сада Гипноса. Ищите примерно на 25 м выше улицы.", "40003": "На улице, в 30 м к востоку от Рынка гурманов.", "40077": "На улице, в 120 м к востоку от Клиники на углу. От телепорта №11422402 пройдите около 45 м на запад.", "40078": "На улице, в 140 м к востоку от Клиники на углу. От телепорта №11422402 пройдите около 45 м на северо-запад.", "40082": "Около 170 м к юго-востоку от почты «Воробей». Точная высота неизвестна. Проверьте улицу и верхние площадки.", "40083": "На улице, в 160 м к юго-западу от Бального зала Летней ночи.", "40084": "Примерно 160 м к северо-западу от Прибрежного парка. Осмотрите площадку на 5 м выше улицы.", "40090": "На улице, в 230 м к юго-востоку от Площади свободных граждан.", "40091": "На улице, в 170 м к юго-востоку от Площади свободных граждан.", "40092": "На улице, в 210 м к юго-востоку от Площади свободных граждан.", "40093": "На улице, в 260 м к юго-востоку от Площади свободных граждан.", "40094": "На улице, в 300 м к юго-востоку от Площади свободных граждан.", "40095": "Около 290 м к юго-востоку от Площади свободных граждан. Высота не уточнена. Проверьте также верхний ярус.", "40096": "На улице, в 40 м к западу от Площади свободных граждан.", "40097": "На улице, в 240 м к востоку от Площади свободных граждан.", "40099": "На улице, в 120 м к востоку от Клиники на углу. От телепорта пройдите около 55 м на северо-запад.", "40100": "На улице, в 140 м к юго-западу от пассажа «Квадрика».", "40104": "На улице, в 170 м к северо-западу от Королевского банка.", "40108": "Пройдите 60 м к северу от почты «Воробей». Войдите с востока через ворота WAREHOUSE. Слева зацепитесь крюком за леса, поднимитесь по лестнице и идите по настилу на запад до освещённого окна.", "40109": "Около 60 м к северу от почты «Воробей». Поднимитесь на верхний ярус, примерно на 10 м выше улицы.", "40113": "На улице, в 20 м к юго-востоку от частной клиники «Скеа».", "40115": "На улице, в 60 м к северо-востоку от частной клиники «Скеа».", "40118": "На улице, в 160 м к востоку от Королевского банка.", "40128": "Около 140 м к северо-востоку от Кустарниковой улицы. Высота не уточнена. Проверьте также верхний ярус.", "40132": "Канализация Центрального тороида. Ориентир на поверхности — около 200 м к югу от Оси тороида.", "40133": "Канализация Северного церковного квартала. Войдите со стороны Риверсайда и пройдите около 65 м на юго-восток.", "40134": "Канализация Северного церковного квартала. Войдите со стороны Феликса и пройдите около 35 м на север.", "40135": "Канализация Центрального тороида. От входа со стороны Модного квартала пройдите около 30 м на север.", "40136": "Канализация Центрального тороида. Ориентир на поверхности — около 180 м к юго-востоку от Оси тороида.", "4001101": "На улице, в 70 м к востоку от С.Т.А.Т.С.", "4001301": "Около 30 м к востоку от констебулярии Ривер. Высота не уточнена. Проверьте улицу и верхний ярус.", "4001801": "На улице, в 10 м к северо-востоку от Королевского банка.", "4002201": "На улице, в 20 м к юго-западу от пассажа «Квадрика».", "4002301": "Около 50 м к северо-востоку от пассажа «Квадрика». Ищите на 10 м выше улицы.", "4005801": "Около 50 м к западу от констебулярии Ривер, на высоте около 25 м. Рядом старый полицейский значок.", "4005901": "Около 40 м к юго-востоку от констебулярии Ривер. Поднимитесь примерно на 30 м выше улицы.", "4006001": "На улице, в 110 м к западу от констебулярии Ривер.", "4006101": "На улице, в 30 м к западу от констебулярии Ривер.", "4006201": "На улице, в 20 м к северо-западу от констебулярии Ривер.", "4007301": "Около 30 м к северо-востоку от пассажа «Квадрика». Осмотрите площадку примерно на 10 м выше улицы.", "4007401": "На улице, в 80 м к северу от Оси тороида.", "4007501": "На улице, в 80 м к востоку от Оси тороида.", "4014001": "Около 100 м к северо-западу от Старой башни. Осмотрите верхний ярус на высоте около 15 м.", "4014101": "Около 110 м к югу от Рынка гурманов. Высота не уточнена. Проверьте улицу и верхний ярус.", "11120801": "От ближайшего телепорта Феликса пройдите около 110 м на юго-запад.", "11210801": "От ближайшего телепорта Модного квартала пройдите около 145 м на юго-запад.", "11230801": "От ближайшего телепорта Финансового квартала пройдите около 130 м на северо-восток.", "11230802": "От ближайшего телепорта Финансового квартала пройдите около 75 м на запад.", "11134501": "Откройте сейф №5000011134501 к юго-западу от Прибрежного парка в Мэдоу. Введите код 4869 и заберите письмо."};
 Object.assign(docsRu,{40000:'Обзор сильвериумной теории (часть I)',40001:'Письмо в углу',40002:'Заметка «Поварской колпак»',40003:'Официальное уведомление констебулярии Ривер',40077:'«Стихи былых времен», отрывок IV',40078:'Памятка начинающей служанки',40082:'О списке почетных бражников',40083:'Джиновая погибель',40084:'Старое любовное письмо',40090:'Общество святых радо каждому!',40091:'Правила проживания в аббатстве',40092:'Напоминание об оплате от городского управления',40093:'Правила для служителей аббатства',40094:'Объявление о благотворительной распродаже',40095:'Меню аббатства на эту неделю',40099:'Ярмарка подержанных вещей',40100:'Листовка Фестиваля искусств королевы',40104:'Выброшенная листовка',40108:'Потрепанная записная книжка',40113:'Памятная карточка',40115:'Выбери раз — век живи спокойно',40118:'Запачканное письмо',40128:'Для Финли',40132:'Искаженное предостережение',40133:'Перечеркнутая запись',40134:'Письмо нелегального мигранта',40135:'Анонимное письмо',4002201:'Каталог «Сольферино»',4005901:'Блокнот для записей',4006101:'Призыв к гармонии',4007301:'Исследуйте пассаж «Квадрика» с дедулей Макбарли',4007501:'Афиша выставки изделий из сильвериума',4014001:'Призыв к паломничеству'});
 for(const [id,x,y,d,n,ru,hint] of additions){docsRu[id]=ru;docHints[id]=hint}
@@ -2627,15 +2657,15 @@ function puzzleHelp(p){
 }
 
 function show(p){if(p.id===6000000002418)p=by.get(101202);if(p.id===104208)p=by.get(104207);
- if(picked!==p)cityStage=0;picked=p;paint();openCard();let h=document.createElement('h2');h.textContent=p.f?shortName(p):puzzleLabels[puzzleIndex(p)]||chestTitle(p)||docsRu[p.id]||pointRu(p);card.append((localIds.has(p.id)?'Доп. точка · ':'')+(maxNames[p.k]||names[p.k])+' · #'+p.id,h);
+ picked=p;paint();openCard();let h=document.createElement('h2');h.textContent=p.f?shortName(p):puzzleLabels[puzzleIndex(p)]||chestTitle(p)||docsRu[p.id]||pointRu(p);card.append((localIds.has(p.id)?'Доп. точка · ':'')+(maxNames[p.k]||names[p.k])+' · #'+p.id,h);
  if(!p.f){let d=districtBy.get(p.d);let small=document.createElement('small');small.textContent=zoneNames[d.r]+' · '+d.name+(p.edge?' · у границы':'');card.append(small)}
 
- if(questInfo.has(p.id))make(card,'p',questInfo.get(p.id));
+ if(!p.part&&questInfo.has(p.id))make(card,'p',questInfo.get(p.id));
  if(p.k===32){
-  const award=awardByJob.get(p.id);
+  const award=awardByJob.get(p.part?31025:p.id);
   make(card,'p',questBook.find(v=>v[0]===p.id)?.[2]||'Городские поручения');
   if(award)make(card,'p','Достижение «'+award.title+'» · '+districtBy.get(award.district).name);
-  if(p.steps)make(card,'small','Шагов · '+p.steps+(p.approx?' · Примерное место встречи':''));
+  if(p.steps)make(card,'small',(p.part?'Шагов в этой части · ':'Шагов · ')+p.steps+(p.approx?' · Примерное место встречи':''));
   if(questGivers[p.id])make(card,'p','Начало · '+questGivers[p.id]);
   if(p.req)make(card,'p','Условие открытия · '+questRequirement(p.id,p.req));
   if(p.hint&&p.hint!==p.n)make(card,'p',p.hint);
@@ -2644,12 +2674,9 @@ function show(p){if(p.id===6000000002418)p=by.get(101202);if(p.id===104208)p=by.
    if(n===p.req||req===p.n)button(card,(n===p.req?'← ':'→ ')+n,()=>go(by.get(id)),'item')
   }
   button(card,'Журнал заданий',()=>journal(),'item');
-  if(p.id===31025){
-   const bar=make(card,'div','','row');
-   preySpots.forEach(([x,y],j)=>button(bar,'Часть '+(j+1),()=>{
-    cityStage=j;center(x,y,Math.max(.9,z));if(handheld()){if(innerHeight<=510&&innerWidth>innerHeight)X+=W*.22;else Y-=H*.18}show(p)
-   },cityStage===j?'on':''))
-  }
+  if(p.part)preyNav(card,p.id,go);
+  if(p.id===8000000080901)make(card,'p','Повторные визиты к Генри и Марше проходят в той же квартире.');
+  if(p.id===8000000080701||p.id===8000000080601)make(card,'p','Финальные действия зависят от развязки дела. Отдельного места получения у них нет.');
  }
  supplyDetails(p);safeHint(p);puzzleHelp(p);
  if(!p.f&&(p.k===11||p.k===28)){
@@ -2666,7 +2693,7 @@ function show(p){if(p.id===6000000002418)p=by.get(101202);if(p.id===104208)p=by.
  info='Бриджхед · два возможных места спасения заложников. В зачёт входит одно событие.';
  button(card,'Другое место спасения ↗',()=>go(by.get(p.id===5000011140801?5000011140803:5000011140801)),'item')}
  if(p.f&&sewerNote(p))info=sewerNote(p);
- if(!isObjective(p)||!gameIds.has(objectId(p)))make(card,'small',isObjective(p)?'Только в общем счётчике карты':gameIds.has(objectId(p))?'Только в исследовании района':'Вне зачёта');
+ if(!p.part&&(!isObjective(p)||!gameIds.has(objectId(p))))make(card,'small',isObjective(p)?'Только в общем счётчике карты':gameIds.has(objectId(p))?'Только в исследовании района':'Вне зачёта');
  documentGuide(p);if(p.id===11134501)info='';
  if(info){let note=document.createElement('p');note.textContent=info;card.append(note)}
  let row=document.createElement('div');row.className='row';row.style.marginTop='10px';card.append(row);
@@ -2732,7 +2759,7 @@ $('out').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectU
 const clearDialog=$('clearDialog');
 $('clearProgress').onclick=()=>{
  if(!S.done.length&&!S.petition)return;
- $('clearInfo').textContent='Будут сняты все отметки «Найдено» на поверхности и во всех канализациях, включая скрытые. Это касается и отметок вне общего счётчика. Всего отметок — '+(new Set(S.done.map(id=>objectId(by.get(id)))).size+Number(!!S.petition))+'.'; if(S.petition)$('clearInfo').textContent+=' Петиция также будет снята.';
+ $('clearInfo').textContent='Будут сняты все отметки «Найдено» на поверхности и во всех канализациях, включая скрытые. Это касается и отметок вне общего счётчика. Всего отметок — '+(new Set(S.done.map(id=>by.get(id).part?id:objectId(by.get(id)))).size+Number(!!S.petition))+'.'; if(S.petition)$('clearInfo').textContent+=' Петиция также будет снята.';
  clearDialog.showModal()
 };
 $('backupFirst').onclick=()=>$('allOut').click();
@@ -2827,7 +2854,7 @@ $('historyBtn').onclick=()=>{
  const list=$('historyList');list.replaceChildren();
  try{
   for(const snap of snapshots()){
-   const n=new Set(snap.map.done.map(id=>objectId(by.get(id))).filter(id=>objects.has(id))).size;
+   const n=new Set(countedIds(snap.map).map(id=>objectId(by.get(id))).filter(id=>objects.has(id))).size;
    const b=button(list,new Date(snap.date).toLocaleString('ru-RU'),()=>{
     if(!confirm('Заменить карту и билды текущего профиля выбранной копией?'))return;
     try{loadProfile(snap);$('historyDlg').close()}catch{alert('Не удалось восстановить профиль. Проверьте свободное место в браузере.')}
